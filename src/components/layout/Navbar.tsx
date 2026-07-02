@@ -15,12 +15,19 @@ export function Navbar() {
           </div>
         </Link>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           {/* Live indicator */}
           <div className="flex items-center gap-1.5 text-xs text-green-400/70">
             <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
             <span className="hidden sm:inline">Live</span>
           </div>
+
+          <Link
+            href="/turf"
+            className="text-xs text-muted-foreground hover:text-foreground border border-border/50 hover:border-border px-3 py-1.5 rounded-lg transition-colors hidden sm:inline-flex items-center gap-1.5"
+          >
+            💰 Turf Pay
+          </Link>
 
           <Link
             href="/admin"
@@ -33,3 +40,4 @@ export function Navbar() {
     </header>
   );
 }
+

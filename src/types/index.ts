@@ -48,6 +48,44 @@ export interface LocalPlayerState {
   position: number;
 }
 
+// ─── Turf Payments ───────────────────────────────────────────────────────────
+
+export interface TurfMember {
+  id: string;   // UUID unique per session
+  name: string;
+}
+
+export type TurfPaymentStatus = "pending" | "paid";
+export type TurfSessionStatus = "open" | "finalized";
+
+export interface TurfSession {
+  id: string;
+  turfDate: string;           // "YYYY-MM-DD"
+  totalAmount: number;
+  perPersonAmount: number;
+  memberCount: number;
+  members: TurfMember[];
+  status: TurfSessionStatus;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+export interface TurfPayment {
+  id: string;
+  sessionId: string;
+  turfDate: string;
+  memberId: string;
+  memberName: string;
+  amount: number;
+  status: TurfPaymentStatus;
+  paidDate: string | null;      // "YYYY-MM-DD"
+  paymentMethod: string | null;
+  notes: string | null;
+  selfReported: boolean;        // true if member marked themselves paid
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
 // ─── API ──────────────────────────────────────────────────────────────────────
 
 export interface ApiResponse<T = null> {

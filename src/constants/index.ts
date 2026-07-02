@@ -15,6 +15,8 @@ export const COLLECTIONS = {
   REGISTRATIONS: "registrations",
   USERS: "users",
   CONFIG: "config",
+  TURF_SESSIONS: "turf_sessions",
+  TURF_PAYMENTS: "turf_payments",
 } as const;
 
 export const CONFIG_DOC_ID = "app";
