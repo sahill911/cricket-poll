@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase/admin";
 import { verifyAdminPin } from "@/lib/auth-helpers";
-import { COLLECTIONS } from "@/constants";
+import { COLLECTIONS, CONFIG_DOC_ID } from "@/constants";
 import { FieldValue } from "firebase-admin/firestore";
 import { randomUUID } from "crypto";
 
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
     verifyAdminPin(request);
 
     const body = await request.json();
-    const { turfDate, totalAmount, members } = body;
+    const { turfDate, totalAmount, members, memberCount } = body;
 
     // Validation
     if (!turfDate || typeof turfDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(turfDate)) {
@@ -65,9 +65,39 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    if (!Array.isArray(members) || members.length === 0) {
+
+    let finalMembers = [];
+    if (Array.isArray(members) && members.length > 0) {
+      finalMembers = members;
+    } else if (typeof memberCount === "number" && memberCount > 0) {
+      let confirmedNames: string[] = [];
+      try {
+        const configSnap = await adminDb.collection(COLLECTIONS.CONFIG).doc(CONFIG_DOC_ID).get();
+        const currentEventId = configSnap.data()?.currentEventId;
+        if (currentEventId) {
+          const regsSnap = await adminDb
+            .collection(COLLECTIONS.EVENTS)
+            .doc(currentEventId)
+            .collection(COLLECTIONS.REGISTRATIONS)
+            .where("status", "==", "confirmed")
+            .orderBy("position", "asc")
+            .get();
+          confirmedNames = regsSnap.docs.map(doc => doc.data().playerName || "");
+        }
+      } catch (err) {
+        console.error("Failed to fetch confirmed players for split payment:", err);
+      }
+
+      for (let i = 1; i <= memberCount; i++) {
+        const name = confirmedNames[i - 1] || `Player ${i}`;
+        finalMembers.push({
+          id: `player-${i}-${Date.now()}`,
+          name: name,
+        });
+      }
+    } else {
       return NextResponse.json(
-        { success: false, error: "At least one member must be selected." },
+        { success: false, error: "At least one member or a valid player count must be selected." },
         { status: 400 }
       );
     }
@@ -91,7 +121,7 @@ export async function POST(request: NextRequest) {
     }
 
     const perPersonAmount =
-      Math.round((totalAmount / members.length) * 100) / 100;
+      Math.round((totalAmount / finalMembers.length) * 100) / 100;
     const sessionId = randomUUID();
     const now = FieldValue.serverTimestamp();
 
@@ -104,14 +134,14 @@ export async function POST(request: NextRequest) {
       turfDate,
       totalAmount,
       perPersonAmount,
-      memberCount: members.length,
-      members,
+      memberCount: finalMembers.length,
+      members: finalMembers,
       status: "open",
       createdAt: now,
       updatedAt: now,
     });
 
-    for (const member of members) {
+    for (const member of finalMembers) {
       const paymentId = randomUUID();
       const paymentRef = sessionRef
         .collection(COLLECTIONS.TURF_PAYMENTS)
@@ -136,7 +166,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: { id: sessionId, turfDate, totalAmount, perPersonAmount, memberCount: members.length },
+      data: { id: sessionId, turfDate, totalAmount, perPersonAmount, memberCount: finalMembers.length },
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to create session.";

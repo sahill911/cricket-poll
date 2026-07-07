@@ -36,6 +36,7 @@ export interface AppConfig {
   currentEventId: string;
   playerLimit: number;
   waitlistLimit: number;
+  paymentEnabled?: boolean;
 }
 
 // ─── Local Player State (stored in localStorage) ──────────────────────────────

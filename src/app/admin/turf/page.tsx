@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Navbar } from "@/components/layout/Navbar";
+import { useConfig } from "@/hooks/useConfig";
 import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -540,6 +541,40 @@ export default function AdminTurfPage() {
     return <PinGate onSuccess={setAdminPin} />;
   }
 
+  const { config, loading: configLoading } = useConfig();
+
+  if (configLoading) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Navbar />
+        <main className="flex-1 max-w-4xl mx-auto w-full px-4 flex items-center justify-center">
+          <Loader2 className="w-8 h-8 animate-spin text-green-500" />
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (config && !config.paymentEnabled) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Navbar />
+        <main className="flex-1 max-w-4xl mx-auto w-full px-4 flex items-center justify-center">
+          <div className="glass rounded-2xl p-8 text-center max-w-sm w-full">
+            <div className="w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center mx-auto mb-4">
+              <EyeOff className="w-7 h-7 text-red-500" />
+            </div>
+            <h1 className="text-xl font-bold text-foreground mb-2">Feature Disabled</h1>
+            <p className="text-sm text-muted-foreground">
+              Turf Payments are currently disabled in the global configuration.
+            </p>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
@@ -565,8 +600,8 @@ export default function AdminTurfPage() {
               className="bg-green-600 hover:bg-green-500 text-white font-bold gap-2"
             >
               <Plus className="w-4 h-4" />
-              <span className="hidden sm:inline">New Session</span>
-              <span className="sm:hidden">New</span>
+              <span className="hidden sm:inline">Split payment</span>
+              <span className="sm:hidden">Split</span>
             </Button>
           </div>
         </div>

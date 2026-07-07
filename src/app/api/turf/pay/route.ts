@@ -11,7 +11,7 @@ import { FieldValue } from "firebase-admin/firestore";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { sessionId, paymentId } = body;
+    const { sessionId, paymentId, memberName, playerName } = body;
 
     if (!sessionId || typeof sessionId !== "string") {
       return NextResponse.json(
@@ -39,14 +39,21 @@ export async function POST(request: NextRequest) {
     }
 
     const today = new Date().toISOString().split("T")[0];
+    const newName = (memberName || playerName || "").trim();
 
-    await paymentRef.update({
+    const updates: Record<string, any> = {
       status: "paid",
       paidDate: today,
       paymentMethod: "UPI / GPay",
       selfReported: true,
       updatedAt: FieldValue.serverTimestamp(),
-    });
+    };
+
+    if (newName) {
+      updates.memberName = newName;
+    }
+
+    await paymentRef.update(updates);
 
     return NextResponse.json({ success: true });
   } catch (error) {

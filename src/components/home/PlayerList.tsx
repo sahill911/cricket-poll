@@ -9,6 +9,7 @@ interface PlayerListProps {
   emptyMessage: string;
   variant: "confirmed" | "waiting";
   currentRegistrationId?: string | null;
+  payments?: any[];
 }
 
 function PlayerRow({
@@ -16,11 +17,13 @@ function PlayerRow({
   index,
   variant,
   isCurrentUser,
+  paymentStatus,
 }: {
   reg: Registration;
   index: number;
   variant: "confirmed" | "waiting";
   isCurrentUser: boolean;
+  paymentStatus?: "paid" | "pending";
 }) {
   const isConfirmed = variant === "confirmed";
 
@@ -71,6 +74,19 @@ function PlayerRow({
         {reg.playerName}
         {isCurrentUser && <span className="ml-1.5 text-xs opacity-60">(you)</span>}
       </span>
+
+      {/* Payment Status Badge */}
+      {isConfirmed && paymentStatus && (
+        <span
+          className={`text-[9px] font-extrabold tracking-wider uppercase px-2 py-0.5 rounded-full border shrink-0 ${
+            paymentStatus === "paid"
+              ? "border-green-500/40 bg-green-500/10 text-green-400 animate-pulse"
+              : "border-amber-500/40 bg-amber-500/10 text-amber-400"
+          }`}
+        >
+          {paymentStatus === "paid" ? "Paid" : "Pending"}
+        </span>
+      )}
     </div>
   );
 }
@@ -82,6 +98,7 @@ export function PlayerList({
   emptyMessage,
   variant,
   currentRegistrationId,
+  payments,
 }: PlayerListProps) {
   const accentColor = variant === "confirmed" ? "text-green-400" : "text-amber-400";
 
@@ -109,15 +126,21 @@ export function PlayerList({
         <p className="text-sm text-muted-foreground text-center py-6">{emptyMessage}</p>
       ) : (
         <div className="space-y-1">
-          {registrations.map((reg, i) => (
-            <PlayerRow
-              key={reg.registrationId}
-              reg={reg}
-              index={i}
-              variant={variant}
-              isCurrentUser={reg.registrationId === currentRegistrationId}
-            />
-          ))}
+          {registrations.map((reg, i) => {
+            const playerPayment = payments?.find(
+              (p) => p.memberName.toLowerCase() === reg.playerName.toLowerCase()
+            );
+            return (
+              <PlayerRow
+                key={reg.registrationId}
+                reg={reg}
+                index={i}
+                variant={variant}
+                isCurrentUser={reg.registrationId === currentRegistrationId}
+                paymentStatus={playerPayment?.status}
+              />
+            );
+          })}
         </div>
       )}
     </div>

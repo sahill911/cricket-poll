@@ -1,11 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { TurfMember } from "@/types";
 import { toast } from "sonner";
-import { X, Plus, Loader2, Users, IndianRupee, Calendar, UserPlus } from "lucide-react";
-import { randomUUID } from "crypto";
+import { X, Loader2, Users, IndianRupee, Calendar } from "lucide-react";
 
 interface CreateSessionModalProps {
   adminPin: string;
@@ -13,86 +11,25 @@ interface CreateSessionModalProps {
   onCreated: () => void;
 }
 
-// Generate client-side UUID (browser-compatible)
-function genId() {
-  if (typeof crypto !== "undefined" && crypto.randomUUID) {
-    return crypto.randomUUID();
-  }
-  return Math.random().toString(36).slice(2) + Date.now().toString(36);
-}
-
 export function CreateSessionModal({
   adminPin,
   onClose,
   onCreated,
 }: CreateSessionModalProps) {
-  const [step, setStep] = useState<"form" | "preview">("form");
   const [turfDate, setTurfDate] = useState(() => {
     const d = new Date();
     return d.toISOString().split("T")[0];
   });
   const [totalAmount, setTotalAmount] = useState("");
-  const [members, setMembers] = useState<TurfMember[]>([]);
-  const [newMemberName, setNewMemberName] = useState("");
+  const [memberCount, setMemberCount] = useState("14");
   const [loading, setLoading] = useState(false);
-  const [fetchingMembers, setFetchingMembers] = useState(true);
   const [confirmDuplicate, setConfirmDuplicate] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
 
-  // Load current event's confirmed players as default members
-  useEffect(() => {
-    async function loadMembers() {
-      try {
-        const res = await fetch("/api/register", { method: "GET" }).catch(() => null);
-        // Fallback: fetch sessions to see if any members exist
-        // Since we don't have a standalone members endpoint, we'll start empty
-        // and let admin add from current confirmed registrations via a helper
-        const eventsRes = await fetch("/api/turf/sessions").catch(() => null);
-        // Just start with empty list - admin adds manually or we can pre-fill
-      } catch {
-        // ignore
-      } finally {
-        setFetchingMembers(false);
-      }
-    }
-    loadMembers();
-  }, []);
-
-  // Fetch confirmed players from current event
-  useEffect(() => {
-    async function fetchConfirmed() {
-      try {
-        // We'll read the admin page's player list via a simple public GET
-        // The existing /api/register is POST-only, so we use client Firestore patterns
-        // Instead, admin can type names manually
-        setFetchingMembers(false);
-      } catch {
-        setFetchingMembers(false);
-      }
-    }
-    fetchConfirmed();
-  }, []);
-
+  const count = parseInt(memberCount) || 0;
   const perPerson =
-    members.length > 0 && parseFloat(totalAmount) > 0
-      ? Math.round((parseFloat(totalAmount) / members.length) * 100) / 100
+    count > 0 && parseFloat(totalAmount) > 0
+      ? Math.round((parseFloat(totalAmount) / count) * 100) / 100
       : 0;
-
-  const addMember = () => {
-    const name = newMemberName.trim();
-    if (!name) return;
-    if (members.some((m) => m.name.toLowerCase() === name.toLowerCase())) {
-      toast.error(`${name} is already in the list.`);
-      return;
-    }
-    setMembers((prev) => [...prev, { id: genId(), name }]);
-    setNewMemberName("");
-    inputRef.current?.focus();
-  };
-
-  const removeMember = (id: string) => {
-    setMembers((prev) => prev.filter((m) => m.id !== id));
-  };
 
   const handleSubmit = async () => {
     // Validations
@@ -105,8 +42,8 @@ export function CreateSessionModal({
       toast.error("Total amount must be greater than zero.");
       return;
     }
-    if (members.length === 0) {
-      toast.error("Please add at least one member.");
+    if (count <= 0) {
+      toast.error("Please specify a valid number of players (at least 1).");
       return;
     }
 
@@ -119,7 +56,7 @@ export function CreateSessionModal({
           Authorization: `Bearer ${adminPin}`,
           ...(confirmDuplicate ? { "X-Confirm-Duplicate": "true" } : {}),
         },
-        body: JSON.stringify({ turfDate, totalAmount: amt, members }),
+        body: JSON.stringify({ turfDate, totalAmount: amt, memberCount: count }),
       });
       const data = await res.json();
 
@@ -138,7 +75,7 @@ export function CreateSessionModal({
         return;
       }
 
-      toast.success("Session created! Payment records generated ✓");
+      toast.success("Session created! Split payment slots generated ✓");
       onCreated();
       onClose();
     } catch {
@@ -154,9 +91,9 @@ export function CreateSessionModal({
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-border/40">
           <div>
-            <h2 className="text-lg font-black text-foreground">New Turf Session</h2>
+            <h2 className="text-lg font-black text-foreground">Split Payment</h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Create payment records for all members
+              Enter details to split the turf cost
             </p>
           </div>
           <button
@@ -200,68 +137,24 @@ export function CreateSessionModal({
             />
           </div>
 
-          {/* Members */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5" /> Members
-              </label>
-              <span className="text-xs text-muted-foreground">
-                {members.length} selected
-              </span>
-            </div>
-
-            {/* Add member input */}
-            <div className="flex gap-2">
-              <input
-                ref={inputRef}
-                type="text"
-                value={newMemberName}
-                onChange={(e) => setNewMemberName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addMember()}
-                placeholder="Type member name & press Enter"
-                className="flex-1 px-3 py-2 rounded-lg bg-secondary/50 border border-border/60 text-foreground text-sm placeholder:text-muted-foreground focus:outline-none focus:border-green-500/50 focus:ring-1 focus:ring-green-500/30 transition-all"
-              />
-              <Button
-                size="sm"
-                onClick={addMember}
-                disabled={!newMemberName.trim()}
-                className="bg-green-600 hover:bg-green-500 text-white gap-1 shrink-0"
-              >
-                <UserPlus className="w-3.5 h-3.5" />
-                Add
-              </Button>
-            </div>
-
-            {/* Member chips */}
-            {members.length > 0 && (
-              <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto pr-1">
-                {members.map((m) => (
-                  <span
-                    key={m.id}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary/60 border border-border/60 text-sm text-foreground"
-                  >
-                    {m.name}
-                    <button
-                      onClick={() => removeMember(m.id)}
-                      className="w-4 h-4 flex items-center justify-center rounded-full hover:bg-red-500/20 text-muted-foreground hover:text-red-400 transition-colors"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {members.length === 0 && (
-              <p className="text-xs text-muted-foreground text-center py-3 border border-dashed border-border/40 rounded-lg">
-                No members added yet. Type a name above and press Enter.
-              </p>
-            )}
+          {/* Number of Players */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+              <Users className="w-3.5 h-3.5" /> Number of Players
+            </label>
+            <input
+              type="number"
+              min="1"
+              step="1"
+              value={memberCount}
+              onChange={(e) => setMemberCount(e.target.value)}
+              placeholder="e.g. 14"
+              className="w-full px-3 py-2.5 rounded-lg bg-secondary/50 border border-border/60 text-foreground text-sm placeholder:text-muted-foreground focus:outline-none focus:border-green-500/50 focus:ring-1 focus:ring-green-500/30 transition-all"
+            />
           </div>
 
           {/* Live preview card */}
-          {members.length > 0 && parseFloat(totalAmount) > 0 && (
+          {count > 0 && parseFloat(totalAmount) > 0 && (
             <div className="glass rounded-xl p-4 space-y-2">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 Preview
@@ -275,9 +168,9 @@ export function CreateSessionModal({
                 </div>
                 <div>
                   <p className="text-lg font-black text-foreground">
-                    {members.length}
+                    {count}
                   </p>
-                  <p className="text-xs text-muted-foreground">Members</p>
+                  <p className="text-xs text-muted-foreground">Players</p>
                 </div>
                 <div>
                   <p className="text-lg font-black text-green-400">
@@ -308,13 +201,13 @@ export function CreateSessionModal({
             </Button>
             <Button
               onClick={handleSubmit}
-              disabled={loading || !turfDate || !totalAmount || members.length === 0}
+              disabled={loading || !turfDate || !totalAmount || count <= 0}
               className="flex-1 bg-green-600 hover:bg-green-500 text-white font-bold gap-2"
             >
               {loading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : null}
-              {confirmDuplicate ? "Confirm & Save" : "Create Session"}
+              {confirmDuplicate ? "Confirm & Save" : "Split payment"}
             </Button>
           </div>
         </div>
