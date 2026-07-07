@@ -8,9 +8,11 @@ import { AdminControls } from "@/components/admin/AdminControls";
 import { AdminPlayerTable } from "@/components/admin/AdminPlayerTable";
 import { useEvent } from "@/hooks/useEvent";
 import { useRegistrations } from "@/hooks/useRegistrations";
+import { useConfig } from "@/hooks/useConfig";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { ShieldCheck, Activity, KeyRound, Loader2, Eye, EyeOff } from "lucide-react";
+import { ShieldCheck, Activity, KeyRound, Loader2, Eye, EyeOff, IndianRupee, History } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 
 const PIN_SESSION_KEY = "cricket_admin_pin";
@@ -100,6 +102,7 @@ export default function AdminPage() {
   const [adminPin, setAdminPin] = useState<string | null>(null);
   const { event, loading: eventLoading, error: eventError } = useEvent();
   const { confirmed, waiting, loading: regsLoading } = useRegistrations(event?.id);
+  const { config } = useConfig();
 
   // Check sessionStorage for saved PIN on mount
   useEffect(() => {
@@ -205,6 +208,42 @@ export default function AdminPage() {
             </button>
           </div>
         )}
+
+        {/* ── Quick Links ───────────────────────────────────────────────────── */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {config?.paymentEnabled && (
+            <Link
+              href="/admin/turf"
+              className="glass rounded-xl p-5 flex items-center gap-4 hover:border-green-500/40 border border-transparent transition-all group"
+            >
+              <div className="w-10 h-10 rounded-xl bg-green-500/10 border border-green-500/30 flex items-center justify-center shrink-0 group-hover:bg-green-500/20 transition-colors">
+                <IndianRupee className="w-5 h-5 text-green-400" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-foreground">Friday Turf Payments</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Create sessions, track who paid, upload UPI QR
+                </p>
+              </div>
+            </Link>
+          )}
+
+          <Link
+            href="/admin/history"
+            className="glass rounded-xl p-5 flex items-center gap-4 hover:border-blue-500/40 border border-transparent transition-all group"
+          >
+            <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center shrink-0 group-hover:bg-blue-500/20 transition-colors">
+              <History className="w-5 h-5 text-blue-400" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-foreground">Player History</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                All past weeks&apos; confirmed &amp; waiting player lists
+              </p>
+            </div>
+          </Link>
+        </div>
+
       </main>
       <Footer />
     </div>

@@ -8,6 +8,10 @@ service cloud.firestore {
       allow read: if true;
       allow write: if false; // only Admin SDK can write
     }
+    match /dev_config/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
 
     // ─── /events/{eventId} ──────────────────────────────────────────────────
     // Public read — slot counts, status, week label
@@ -16,8 +20,15 @@ service cloud.firestore {
       allow write: if false; // only Admin SDK can write
 
       // ─── /events/{eventId}/registrations/{regId} ────────────────────────
-      // Public read — player names list (no sensitive data, just names)
-      // All writes are blocked client-side; only Admin SDK Route Handlers write
+      match /registrations/{regId} {
+        allow read: if true;
+        allow write: if false;
+      }
+    }
+    match /dev_events/{eventId} {
+      allow read: if true;
+      allow write: if false;
+
       match /registrations/{regId} {
         allow read: if true;
         allow write: if false;
@@ -27,6 +38,9 @@ service cloud.firestore {
     // ─── /users/{uid} ───────────────────────────────────────────────────────
     // Locked down — no longer used but kept for safety
     match /users/{uid} {
+      allow read, write: if false;
+    }
+    match /dev_users/{uid} {
       allow read, write: if false;
     }
   }

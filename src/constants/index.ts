@@ -10,11 +10,16 @@ export const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000; // UTC+5:30
 
 // ─── Firestore Paths ─────────────────────────────────────────────────────────
 
+const isDev = process.env.NODE_ENV === "development";
+const prefix = isDev ? "dev_" : "";
+
 export const COLLECTIONS = {
-  EVENTS: "events",
-  REGISTRATIONS: "registrations",
-  USERS: "users",
-  CONFIG: "config",
+  EVENTS: `${prefix}events`,
+  REGISTRATIONS: "registrations", // Subcollection, doesn't need prefix
+  USERS: `${prefix}users`,
+  CONFIG: `${prefix}config`,
+  TURF_SESSIONS: `${prefix}turf_sessions`,
+  TURF_PAYMENTS: "turf_payments", // Subcollection, doesn't need prefix
 } as const;
 
 export const CONFIG_DOC_ID = "app";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { RegistrationStatus } from "@/components/home/RegistrationStatus";
@@ -20,6 +20,35 @@ export default function HomePage() {
   const { confirmed, waiting, loading: regsLoading } = useRegistrations(event?.id);
   const { localState, registerPlayer, cancelPlayer } = usePlayer(event?.id);
   const [showAnimation, setShowAnimation] = useState(false);
+  const [latestPayments, setLatestPayments] = useState<any[]>([]);
+  const [showPayments, setShowPayments] = useState(false);
+
+  useEffect(() => {
+    async function loadPayments() {
+      try {
+        const res = await fetch("/api/turf/sessions");
+        const data = await res.json();
+        if (data.success && data.data && data.data.length > 0) {
+          const latest = data.data[0];
+          if (latest.status === "open") {
+            setShowPayments(true);
+            const paymentsRes = await fetch(`/api/turf/sessions/${latest.id}`);
+            const paymentsData = await paymentsRes.json();
+            if (paymentsData.success && paymentsData.data.payments) {
+              setLatestPayments(paymentsData.data.payments);
+            }
+          } else {
+            setShowPayments(false);
+          }
+        } else {
+          setShowPayments(false);
+        }
+      } catch (err) {
+        console.error("Failed to load payment status on home page:", err);
+      }
+    }
+    loadPayments();
+  }, [event?.id]);
 
   const handleRegister = async (playerName: string): Promise<boolean> => {
     if (!event) return false;
@@ -105,6 +134,7 @@ export default function HomePage() {
               emptyMessage="No players yet. Be the first!"
               variant="confirmed"
               currentRegistrationId={localState?.registrationId}
+              payments={showPayments ? latestPayments : undefined}
             />
             <PlayerList
               title="Waiting List"
