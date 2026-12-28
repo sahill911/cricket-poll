@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useAdminPin } from "@/hooks/useStoredValue";
 import { Navbar } from "@/components/layout/Navbar";
 import { useConfig } from "@/hooks/useConfig";
 import { Footer } from "@/components/layout/Footer";
@@ -26,7 +27,6 @@ import {
   Activity,
 } from "lucide-react";
 
-const PIN_SESSION_KEY = "cricket_admin_pin";
 
 interface Session {
   id: string;
@@ -60,7 +60,6 @@ function PinGate({ onSuccess }: { onSuccess: (pin: string) => void }) {
       });
       const data = await res.json();
       if (data.success) {
-        sessionStorage.setItem(PIN_SESSION_KEY, pin);
         onSuccess(pin);
       } else {
         toast.error("Incorrect PIN.");
@@ -510,36 +509,38 @@ function QrUploadPanel({ adminPin }: { adminPin: string }) {
 // ── Main Admin Turf Page ──────────────────────────────────────────────────────
 
 export default function AdminTurfPage() {
-  const [adminPin, setAdminPin] = useState<string | null>(null);
+  const [adminPin, setAdminPin] = useAdminPin();
+  if (!adminPin) return <PinGate onSuccess={setAdminPin} />;
+  return <TurfDashboard adminPin={adminPin} />;
+}
+
+function TurfDashboard({ adminPin }: { adminPin: string }) {
   const [sessions, setSessions] = useState<Session[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
+  const [revision, setRevision] = useState(0);
 
-  useEffect(() => {
-    const saved = sessionStorage.getItem(PIN_SESSION_KEY);
-    if (saved) setAdminPin(saved);
-  }, []);
-
-  const fetchSessions = useCallback(async () => {
+  function refreshSessions() {
     setLoading(true);
-    try {
-      const res = await fetch("/api/turf/sessions");
-      const data = await res.json();
-      if (data.success) setSessions(data.data ?? []);
-    } catch {
-      toast.error("Failed to load sessions.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    setRevision((current) => current + 1);
+  }
 
   useEffect(() => {
-    if (adminPin) fetchSessions();
-  }, [adminPin, fetchSessions]);
-
-  if (!adminPin) {
-    return <PinGate onSuccess={setAdminPin} />;
-  }
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const res = await fetch("/api/turf/sessions", { signal: controller.signal });
+        const data = await res.json();
+        if (!controller.signal.aborted && data.success) setSessions(data.data ?? []);
+      } catch {
+        if (!controller.signal.aborted) toast.error("Failed to load sessions.");
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [revision]);
 
   const { config, loading: configLoading } = useConfig();
 
@@ -633,8 +634,8 @@ export default function AdminTurfPage() {
                   key={s.id}
                   session={s}
                   adminPin={adminPin}
-                  onDeleted={fetchSessions}
-                  onUpdated={fetchSessions}
+                  onDeleted={refreshSessions}
+                  onUpdated={refreshSessions}
                 />
               ))}
             </div>
@@ -648,7 +649,7 @@ export default function AdminTurfPage() {
         <CreateSessionModal
           adminPin={adminPin}
           onClose={() => setShowCreate(false)}
-          onCreated={fetchSessions}
+          onCreated={refreshSessions}
         />
       )}
     </div>

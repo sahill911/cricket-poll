@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
+import { useAdminPin } from "@/hooks/useStoredValue";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { AdminStats } from "@/components/admin/AdminStats";
@@ -14,8 +15,6 @@ import { Button } from "@/components/ui/button";
 import { ShieldCheck, Activity, KeyRound, Loader2, Eye, EyeOff, IndianRupee, History } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
-
-const PIN_SESSION_KEY = "cricket_admin_pin";
 
 // ── PIN Gate Component ────────────────────────────────────────────────────────
 
@@ -35,7 +34,6 @@ function PinGate({ onSuccess }: { onSuccess: (pin: string) => void }) {
       });
       const data = await res.json();
       if (data.success) {
-        sessionStorage.setItem(PIN_SESSION_KEY, pin);
         onSuccess(pin);
       } else {
         toast.error("Incorrect PIN. Try again.");
@@ -99,21 +97,10 @@ function PinGate({ onSuccess }: { onSuccess: (pin: string) => void }) {
 // ── Main Admin Page ───────────────────────────────────────────────────────────
 
 export default function AdminPage() {
-  const [adminPin, setAdminPin] = useState<string | null>(null);
+  const [adminPin, setAdminPin] = useAdminPin();
   const { event, loading: eventLoading, error: eventError } = useEvent();
   const { confirmed, waiting, loading: regsLoading } = useRegistrations(event?.id);
   const { config } = useConfig();
-
-  // Check sessionStorage for saved PIN on mount
-  useEffect(() => {
-    const saved = sessionStorage.getItem(PIN_SESSION_KEY);
-    if (saved) setAdminPin(saved);
-  }, []);
-
-  const signOut = useCallback(() => {
-    sessionStorage.removeItem(PIN_SESSION_KEY);
-    setAdminPin(null);
-  }, []);
 
   if (!adminPin) {
     return <PinGate onSuccess={setAdminPin} />;
@@ -141,7 +128,7 @@ export default function AdminPage() {
               <span>Realtime</span>
             </div>
             <button
-              onClick={signOut}
+              onClick={() => setAdminPin(null)}
               className="text-xs text-muted-foreground hover:text-foreground border border-border/50 hover:border-border px-3 py-1.5 rounded-lg transition-colors"
             >
               Sign Out

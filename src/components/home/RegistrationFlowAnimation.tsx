@@ -2,6 +2,14 @@
 
 import { useEffect, useState } from "react";
 
+// Keep the confetti trajectories stable across animation steps and hydration.
+const particles = Array.from({ length: 30 }, (_, id) => ({
+  id,
+  angle: id * 12 + ((id * 7) % 12),
+  distance: 50 + ((id * 37) % 80),
+  delay: ((id * 11) % 15) / 100,
+}));
+
 interface FlowAnimationProps {
   buttonRect: DOMRect;
   cardRect: DOMRect;
@@ -46,14 +54,6 @@ export function RegistrationFlowAnimation({
 
     return () => timers.forEach(clearTimeout);
   }, [targetCount, onBallImpact, onComplete]);
-
-  // Particles for scoreboard confetti (green for confirmed, amber for waitlist)
-  const particles = [...Array(30)].map((_, i) => {
-    const angle = (i * 360) / 30 + Math.random() * 12;
-    const distance = 50 + Math.random() * 80;
-    const delay = Math.random() * 0.15;
-    return { id: i, angle, distance, delay };
-  });
 
   return (
     <div className="fixed inset-0 z-[120] bg-slate-950/98 backdrop-blur-md flex flex-col items-center justify-center overflow-hidden transition-all duration-700 animate-[screenZoom_0.6s_ease-out_forwards]">

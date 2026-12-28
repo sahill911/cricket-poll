@@ -1,4 +1,4 @@
-import { Registration } from "@/types";
+import type { Registration, TurfPayment } from "@/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { User } from "lucide-react";
 
@@ -9,7 +9,7 @@ interface PlayerListProps {
   emptyMessage: string;
   variant: "confirmed" | "waiting";
   currentRegistrationId?: string | null;
-  payments?: any[];
+  payments?: Pick<TurfPayment, "memberName" | "status">[];
 }
 
 function PlayerRow({

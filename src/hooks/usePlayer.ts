@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { LocalPlayerState } from "@/types";
+import { useMemo, useCallback } from "react";
+import { useStoredValue } from "./useStoredValue";
+import type { LocalPlayerState } from "@/types";
 
 const LS_KEY = "cricket_registration";
 
@@ -19,26 +20,20 @@ interface UsePlayerReturn {
  * localStorage key: "cricket_registration"
  * Value: { playerName, registrationId, eventId, status, position }
  *
- * If the stored eventId differs from the current event, we discard it
+ * If the stored eventId differs from the current event, we ignore it
  * (they registered for a previous week).
  */
 export function usePlayer(currentEventId: string | null | undefined): UsePlayerReturn {
-  const [localState, setLocalState] = useState<LocalPlayerState | null>(null);
-
-  // Load from localStorage on mount
-  useEffect(() => {
+  const [raw, save] = useStoredValue("localStorage", LS_KEY);
+  const localState = useMemo(() => {
+    if (!raw || !currentEventId) return null;
     try {
-      const raw = localStorage.getItem(LS_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as LocalPlayerState;
-      // Only keep if it's for the current event
-      if (currentEventId && parsed.eventId === currentEventId) {
-        setLocalState(parsed);
-      }
+      const parsed: LocalPlayerState = JSON.parse(raw);
+      return parsed?.eventId === currentEventId ? parsed : null;
     } catch {
-      localStorage.removeItem(LS_KEY);
+      return null;
     }
-  }, [currentEventId]);
+  }, [raw, currentEventId]);
 
   const registerPlayer = useCallback(async (playerName: string, eventId: string) => {
     try {
@@ -60,13 +55,12 @@ export function usePlayer(currentEventId: string | null | undefined): UsePlayerR
         status: data.data.status,
         position: data.data.position,
       };
-      localStorage.setItem(LS_KEY, JSON.stringify(state));
-      setLocalState(state);
+      save(JSON.stringify(state));
       return { success: true };
     } catch {
       return { success: false, error: "Network error. Please try again." };
     }
-  }, []);
+  }, [save]);
 
   const cancelPlayer = useCallback(async () => {
     if (!localState) return { success: false, error: "No active registration found." };
@@ -82,18 +76,16 @@ export function usePlayer(currentEventId: string | null | undefined): UsePlayerR
         return { success: false, error: data.error ?? "Cancellation failed." };
       }
 
-      localStorage.removeItem(LS_KEY);
-      setLocalState(null);
+      save(null);
       return { success: true };
     } catch {
       return { success: false, error: "Network error. Please try again." };
     }
-  }, [localState]);
+  }, [localState, save]);
 
   const clearLocalState = useCallback(() => {
-    localStorage.removeItem(LS_KEY);
-    setLocalState(null);
-  }, []);
+    save(null);
+  }, [save]);
 
   return { localState, registerPlayer, cancelPlayer, clearLocalState };
 }
