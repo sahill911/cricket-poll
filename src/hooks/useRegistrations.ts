@@ -14,78 +14,48 @@ interface UseRegistrationsReturn {
 }
 
 export function useRegistrations(eventId: string | undefined): UseRegistrationsReturn {
-  const [confirmed, setConfirmed] = useState<Registration[]>([]);
-  const [waiting, setWaiting] = useState<Registration[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [snapshot, setSnapshot] = useState<(UseRegistrationsReturn & { eventId: string }) | null>(null);
 
   useEffect(() => {
-    if (!eventId) {
-      setLoading(false);
-      return;
+    if (!eventId) return;
+    const subscribedEvent = eventId;
+    const regsRef = collection(db, COLLECTIONS.EVENTS, eventId, COLLECTIONS.REGISTRATIONS);
+    let active = true;
+    const lists: Partial<Record<"confirmed" | "waiting", Registration[]>> = {};
+    let error: string | null = null;
+
+    function publish() {
+      if (!active) return;
+      setSnapshot({
+        eventId: subscribedEvent,
+        confirmed: lists.confirmed ?? [],
+        waiting: lists.waiting ?? [],
+        loading: !error && (!lists.confirmed || !lists.waiting),
+        error,
+      });
     }
 
-    setLoading(true);
-    setError(null);
+    function listen(status: "confirmed" | "waiting") {
+      const registrations = query(regsRef, where("status", "==", status), orderBy("position", "asc"));
+      return onSnapshot(registrations, (snap) => {
+        lists[status] = snap.docs.map((d) => ({ registrationId: d.id, ...d.data() } as Registration));
+        publish();
+      }, (err) => {
+        console.error("Registration snapshot error:", err);
+        error = "Could not load registrations.";
+        publish();
+      });
+    }
 
-    const regsRef = collection(db, COLLECTIONS.EVENTS, eventId, COLLECTIONS.REGISTRATIONS);
-
-    // Confirmed players listener
-    const confirmedQuery = query(
-      regsRef,
-      where("status", "==", "confirmed"),
-      orderBy("position", "asc")
-    );
-    const waitingQuery = query(
-      regsRef,
-      where("status", "==", "waiting"),
-      orderBy("position", "asc")
-    );
-
-    let confirmedLoaded = false;
-    let waitingLoaded = false;
-
-    const checkDone = () => {
-      if (confirmedLoaded && waitingLoaded) setLoading(false);
-    };
-
-    const unsubConfirmed = onSnapshot(
-      confirmedQuery,
-      (snap) => {
-        setConfirmed(
-          snap.docs.map((d) => ({ registrationId: d.id, ...d.data() } as Registration))
-        );
-        confirmedLoaded = true;
-        checkDone();
-      },
-      (err) => {
-        console.error("Confirmed snapshot error:", err);
-        setError("Could not load registrations.");
-        setLoading(false);
-      }
-    );
-
-    const unsubWaiting = onSnapshot(
-      waitingQuery,
-      (snap) => {
-        setWaiting(
-          snap.docs.map((d) => ({ registrationId: d.id, ...d.data() } as Registration))
-        );
-        waitingLoaded = true;
-        checkDone();
-      },
-      (err) => {
-        console.error("Waiting snapshot error:", err);
-        setError("Could not load registrations.");
-        setLoading(false);
-      }
-    );
-
+    const unsubscribeConfirmed = listen("confirmed");
+    const unsubscribeWaiting = listen("waiting");
     return () => {
-      unsubConfirmed();
-      unsubWaiting();
+      active = false;
+      unsubscribeConfirmed();
+      unsubscribeWaiting();
     };
   }, [eventId]);
 
-  return { confirmed, waiting, loading, error };
+  if (snapshot && snapshot.eventId === eventId) return snapshot;
+  return { confirmed: [], waiting: [], loading: Boolean(eventId), error: null };
 }

@@ -26,6 +26,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const name: unknown = memberName || playerName || "";
+    if (typeof name !== "string") {
+      return NextResponse.json(
+        { success: false, error: "Member name must be text." },
+        { status: 400 }
+      );
+    }
+
     const paymentRef = adminDb
       .collection(COLLECTIONS.TURF_SESSIONS).doc(sessionId)
       .collection(COLLECTIONS.TURF_PAYMENTS).doc(paymentId);
@@ -39,19 +47,16 @@ export async function POST(request: NextRequest) {
     }
 
     const today = new Date().toISOString().split("T")[0];
-    const newName = (memberName || playerName || "").trim();
+    const newName = name.trim();
 
-    const updates: Record<string, any> = {
+    const updates = {
+      ...(newName ? { memberName: newName } : {}),
       status: "paid",
       paidDate: today,
       paymentMethod: "UPI / GPay",
       selfReported: true,
       updatedAt: FieldValue.serverTimestamp(),
     };
-
-    if (newName) {
-      updates.memberName = newName;
-    }
 
     await paymentRef.update(updates);
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import type { TurfPayment } from "@/types";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { RegistrationStatus } from "@/components/home/RegistrationStatus";
@@ -20,7 +21,7 @@ export default function HomePage() {
   const { confirmed, waiting, loading: regsLoading } = useRegistrations(event?.id);
   const { localState, registerPlayer, cancelPlayer } = usePlayer(event?.id);
   const [showAnimation, setShowAnimation] = useState(false);
-  const [latestPayments, setLatestPayments] = useState<any[]>([]);
+  const [latestPayments, setLatestPayments] = useState<TurfPayment[]>([]);
   const [showPayments, setShowPayments] = useState(false);
 
   useEffect(() => {

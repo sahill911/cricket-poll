@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useAdminPin } from "@/hooks/useStoredValue";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,6 @@ import {
   Copy,
 } from "lucide-react";
 
-const PIN_SESSION_KEY = "cricket_admin_pin";
 
 interface EventSummary {
   id: string;
@@ -59,7 +59,6 @@ function PinGate({ onSuccess }: { onSuccess: (pin: string) => void }) {
       });
       const data = await res.json();
       if (data.success) {
-        sessionStorage.setItem(PIN_SESSION_KEY, pin);
         onSuccess(pin);
       } else {
         toast.error("Incorrect PIN.");
@@ -311,39 +310,37 @@ function EventCard({
 }
 
 export default function AdminHistoryPage() {
-  const [adminPin, setAdminPin] = useState<string | null>(null);
-  const [events, setEvents] = useState<EventSummary[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [adminPin, setAdminPin] = useAdminPin();
+  if (!adminPin) return <PinGate onSuccess={setAdminPin} />;
+  return <EventHistory adminPin={adminPin} />;
+}
+
+function EventHistory({ adminPin }: { adminPin: string }) {
+  const [events, setEvents] = useState<EventSummary[] | null>(null);
 
   useEffect(() => {
-    const saved = sessionStorage.getItem(PIN_SESSION_KEY);
-    if (saved) setAdminPin(saved);
-  }, []);
-
-  const fetchEvents = useCallback(async (pin: string) => {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/admin/history", {
-        headers: { Authorization: `Bearer ${pin}` },
-      });
-      const data = await res.json();
-      if (data.success) setEvents(data.data ?? []);
-      else toast.error(data.error ?? "Failed to load.");
-    } catch {
-      toast.error("Network error.");
-    } finally {
-      setLoading(false);
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const res = await fetch("/api/admin/history", {
+          headers: { Authorization: `Bearer ${adminPin}` },
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        if (controller.signal.aborted) return;
+        if (!data.success) toast.error(data.error ?? "Failed to load.");
+        setEvents(data.success ? data.data ?? [] : []);
+      } catch {
+        if (controller.signal.aborted) return;
+        toast.error("Network error.");
+        setEvents([]);
+      }
     }
-  }, []);
+    void load();
+    return () => controller.abort();
+  }, [adminPin]);
 
-  useEffect(() => {
-    if (adminPin) fetchEvents(adminPin);
-  }, [adminPin, fetchEvents]);
-
-  if (!adminPin) {
-    return <PinGate onSuccess={setAdminPin} />;
-  }
-
+  const history = events ?? [];
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
@@ -362,21 +359,21 @@ export default function AdminHistoryPage() {
         </div>
 
         {/* Stats */}
-        {events.length > 0 && (
+        {history.length > 0 && (
           <div className="grid grid-cols-3 gap-3">
             <div className="glass rounded-xl p-3 text-center">
-              <p className="text-xl font-black text-foreground">{events.length}</p>
+              <p className="text-xl font-black text-foreground">{history.length}</p>
               <p className="text-xs text-muted-foreground">Total Weeks</p>
             </div>
             <div className="glass rounded-xl p-3 text-center">
               <p className="text-xl font-black text-green-400">
-                {events.reduce((s, e) => s + e.confirmedCount, 0)}
+                {history.reduce((s, e) => s + e.confirmedCount, 0)}
               </p>
               <p className="text-xs text-muted-foreground">Total Confirmed</p>
             </div>
             <div className="glass rounded-xl p-3 text-center">
               <p className="text-xl font-black text-amber-400">
-                {events.reduce((s, e) => s + e.waitingCount, 0)}
+                {history.reduce((s, e) => s + e.waitingCount, 0)}
               </p>
               <p className="text-xs text-muted-foreground">Total Waiting</p>
             </div>
@@ -385,7 +382,7 @@ export default function AdminHistoryPage() {
 
         {/* Events list */}
         <div className="space-y-3">
-          {loading ? (
+          {events === null ? (
             <>
               {[1, 2, 3, 4, 5].map((i) => (
                 <Skeleton key={i} className="h-16 rounded-xl shimmer" />

@@ -29,9 +29,9 @@ function initialize() {
               serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, "\n");
             }
             return initializeApp({ credential: cert(serviceAccount) });
-          } catch (err: any) {
-            console.error("Firebase Admin initialization via SERVICE_ACCOUNT_KEY failed:", err);
-            throw new Error(`Firebase Admin Service Account Key JSON.parse failed: ${err?.message}`);
+          } catch {
+            // JSON parse errors can contain fragments of the credential.
+            throw new Error("Firebase Admin service account configuration is invalid.");
           }
         }
         const projectId = process.env.FIREBASE_PROJECT_ID;

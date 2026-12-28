@@ -9,7 +9,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import {
   IndianRupee,
-  Calendar,
   CheckCircle2,
   Clock,
   QrCode,
@@ -60,7 +59,6 @@ export default function TurfPage() {
   const [loading, setLoading] = useState(true);
   const [upiQr, setUpiQr] = useState<string | null>(null);
   const [upiId, setUpiId] = useState<string | null>(null);
-  const [qrLoading, setQrLoading] = useState(true);
 
   // Latest session payments
   const [latestPayments, setLatestPayments] = useState<Payment[]>([]);
@@ -71,59 +69,54 @@ export default function TurfPage() {
   const [markingId, setMarkingId] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchSessions();
-    fetchQr();
-  }, []);
+    const controller = new AbortController();
+    const { signal } = controller;
 
-  async function fetchSessions() {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/turf/sessions");
-      const data = await res.json();
-      if (data.success) {
-        const fetchedSessions = data.data ?? [];
-        setSessions(fetchedSessions);
-        if (fetchedSessions.length > 0) {
-          fetchLatestPayments(fetchedSessions[0].id);
+    async function loadSessions() {
+      try {
+        const res = await fetch("/api/turf/sessions", { signal });
+        const data = await res.json();
+        if (signal.aborted || !data.success) return;
+        const rows: Session[] = data.data ?? [];
+        setSessions(rows);
+        if (rows.length) void loadPayments(rows[0].id);
+      } catch {
+        if (!signal.aborted) toast.error("Could not load sessions.");
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    }
+
+    async function loadPayments(sessionId: string) {
+      setLatestPaymentsLoading(true);
+      try {
+        const res = await fetch(`/api/turf/sessions/${sessionId}`, { signal });
+        const data = await res.json();
+        if (!signal.aborted && data.success) setLatestPayments(data.data?.payments ?? []);
+      } catch {
+        if (!signal.aborted) toast.error("Could not load payments.");
+      } finally {
+        if (!signal.aborted) setLatestPaymentsLoading(false);
+      }
+    }
+
+    async function loadQr() {
+      try {
+        const res = await fetch("/api/turf/qr", { signal });
+        const data = await res.json();
+        if (!signal.aborted && data.success) {
+          setUpiQr(data.data.upiQrBase64 ?? null);
+          setUpiId(data.data.upiId ?? null);
         }
+      } catch {
+        // The optional QR panel stays hidden if unavailable.
       }
-    } catch {
-      toast.error("Could not load sessions.");
-    } finally {
-      setLoading(false);
     }
-  }
 
-  async function fetchLatestPayments(sessionId: string) {
-    setLatestPaymentsLoading(true);
-    try {
-      const res = await fetch(`/api/turf/sessions/${sessionId}`);
-      const data = await res.json();
-      if (data.success && data.data) {
-        setLatestPayments(data.data.payments ?? []);
-      }
-    } catch {
-      // ignore
-    } finally {
-      setLatestPaymentsLoading(false);
-    }
-  }
-
-  async function fetchQr() {
-    setQrLoading(true);
-    try {
-      const res = await fetch("/api/turf/qr");
-      const data = await res.json();
-      if (data.success) {
-        setUpiQr(data.data.upiQrBase64 ?? null);
-        setUpiId(data.data.upiId ?? null);
-      }
-    } catch {
-      // ignore
-    } finally {
-      setQrLoading(false);
-    }
-  }
+    void loadSessions();
+    void loadQr();
+    return () => controller.abort();
+  }, []);
 
   async function markAsPaid(payment: Payment) {
     let registeredPlayerName = "";
@@ -311,7 +304,7 @@ export default function TurfPage() {
 
                 <div className="text-center space-y-1">
                   <p className="text-xs text-foreground font-semibold">
-                    Once you pay via UPI, click <span className="text-green-400 font-bold">"Payment done"</span> next to your name below.
+                    Once you pay via UPI, click <span className="text-green-400 font-bold">&quot;Payment done&quot;</span> next to your name below.
                   </p>
                   <p className="text-[10px] text-muted-foreground">
                     It will update your status to Paid instantly for everyone to see.
